@@ -69,7 +69,7 @@ func handlerListAds(listAds usecase.ListAdsFunc) http.HandlerFunc {
 
 		ads, err := listAds(r.Context(), req)
 		if err != nil {
-			rw.WriteHeader(http.StatusInternalServerError)
+			writeInternalError(rw, r, err)
 			return
 		}
 
