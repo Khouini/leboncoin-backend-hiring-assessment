@@ -6,6 +6,7 @@ import (
 
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/usecase"
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/common/middleware"
+	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/common/problem"
 )
 
 type createAdBody struct {
@@ -23,7 +24,7 @@ func handlerCreateAd(createAd usecase.CreateAdFunc) http.HandlerFunc {
 	return func(rw http.ResponseWriter, r *http.Request) {
 		var body createAdBody
 		if err := decodeBody(r, &body); err != nil {
-			rw.WriteHeader(http.StatusBadRequest)
+			problem.Write(rw, http.StatusBadRequest, "invalid JSON body")
 			return
 		}
 

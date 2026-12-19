@@ -14,7 +14,7 @@ import (
 )
 
 func TestWriteInternalError(t *testing.T) {
-	t.Run("sends 500 with no body and logs the cause with the route", func(t *testing.T) {
+	t.Run("sends 500 with no detail and logs the cause with the route", func(t *testing.T) {
 		var logs bytes.Buffer
 		previous := slog.Default()
 		slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
@@ -26,7 +26,7 @@ func TestWriteInternalError(t *testing.T) {
 		writeInternalError(rec, req, errors.New("unable to get ad: connection refused"))
 
 		assert.Equal(t, http.StatusInternalServerError, rec.Code)
-		assert.Empty(t, rec.Body.String())
+		assert.JSONEq(t, `{"title":"Internal Server Error","status":500}`, rec.Body.String())
 
 		var entry map[string]any
 		require.NoError(t, json.Unmarshal(logs.Bytes(), &entry))
