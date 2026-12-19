@@ -1,0 +1,6 @@
+version: "2"
+linters:
+  exclusions:
+    presets:
+      # Unchecked errors of Close(), Flush(), os.Remove()... are not reported.
+      - std-error-handling
