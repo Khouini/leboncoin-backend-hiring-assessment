@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -82,6 +83,22 @@ func TestHandlerGetAd(t *testing.T) {
 		defer resp.Body.Close()
 
 		assert.Equal(t, http.StatusNotFound, resp.StatusCode)
+	})
+
+	t.Run("returns a problem body when ad does not exist", func(t *testing.T) {
+		srv := newGetAdServer(func(_ context.Context, _ domain.AdID) (domain.Ad, error) {
+			return domain.Ad{}, adsdao.ErrNotFound
+		})
+		defer srv.Close()
+
+		resp, err := http.Get(srv.URL + "/ads/99")
+		require.NoError(t, err)
+		defer resp.Body.Close()
+
+		body, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+		assert.Equal(t, "application/problem+json", resp.Header.Get("Content-Type"))
+		assert.JSONEq(t, `{"title":"Not Found","status":404,"detail":"ad not found"}`, string(body))
 	})
 
 	t.Run("returns 500 on unexpected usecase error", func(t *testing.T) {

@@ -59,6 +59,12 @@ curl -s -X POST http://localhost:8080/ads \
   -d '{"title":"Mountain bike","price_cents":12000,"photo_url":"https://example.com/photos/bike.jpg"}'
 ```
 
+Errors use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details (`Content-Type: application/problem+json`):
+
+```json
+{"title":"Not Found","status":404,"detail":"ad not found"}
+```
+
 ## Authentication
 
 To pass authentication information to a call, simply add the `Authorization` header with the user ID in plain text.

@@ -9,6 +9,7 @@ import (
 	adsdao "github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/dao"
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/domain"
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/usecase"
+	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/common/problem"
 )
 
 type getAdResponse struct {
@@ -35,7 +36,7 @@ func handlerGetAd(getAd usecase.GetAdByIDFunc) http.HandlerFunc {
 	return func(rw http.ResponseWriter, r *http.Request) {
 		adID, err := adIDFromURL(r)
 		if err != nil {
-			rw.WriteHeader(http.StatusBadRequest)
+			problem.Write(rw, http.StatusBadRequest, "invalid ad id")
 
 			return
 		}
@@ -43,7 +44,7 @@ func handlerGetAd(getAd usecase.GetAdByIDFunc) http.HandlerFunc {
 		ad, err := getAd(r.Context(), adID)
 		if err != nil {
 			if errors.Is(err, adsdao.ErrNotFound) {
-				rw.WriteHeader(http.StatusNotFound)
+				problem.Write(rw, http.StatusNotFound, "ad not found")
 			} else {
 				writeInternalError(rw, r, err)
 			}

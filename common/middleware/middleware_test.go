@@ -42,6 +42,9 @@ func TestRequireAuth(t *testing.T) {
 
 			assert.Equal(t, tt.wantStatus, rec.Code)
 			assert.Equal(t, tt.wantUserID, gotUserID)
+			if tt.wantStatus == http.StatusUnauthorized {
+				assert.Equal(t, "application/problem+json", rec.Header().Get("Content-Type"))
+			}
 		})
 	}
 }
