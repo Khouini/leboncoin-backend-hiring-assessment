@@ -13,13 +13,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/domain"
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/usecase"
-	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/common/middleware"
 )
 
 func newCreateAdServer(fn usecase.CreateAdFunc) *httptest.Server {
-	mux := http.NewServeMux()
-	mux.Handle("POST /ads", middleware.RequireAuth(handlerCreateAd(fn)))
-	return httptest.NewServer(mux)
+	return httptest.NewServer(NewRouter(Usecases{CreateAd: fn}))
 }
 
 func postJSON(t *testing.T, url string, body any, authHeader string) *http.Response {

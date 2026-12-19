@@ -13,13 +13,10 @@ import (
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/domain"
 
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/usecase"
-	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/common/middleware"
 )
 
 func newImportAdsServer(fn usecase.CreateAdFunc) *httptest.Server {
-	mux := http.NewServeMux()
-	mux.Handle("POST /ads/import", middleware.RequireAuth(handlerImportAds(fn)))
-	return httptest.NewServer(mux)
+	return httptest.NewServer(NewRouter(Usecases{CreateAd: fn}))
 }
 
 func TestHandlerImportAds(t *testing.T) {

@@ -18,10 +18,7 @@ import (
 )
 
 func newGetAdServer(fn usecase.GetAdByIDFunc) *httptest.Server {
-	mux := http.NewServeMux()
-	mux.Handle("GET /ads/{adID}", handlerGetAd(fn))
-
-	return httptest.NewServer(mux)
+	return httptest.NewServer(NewRouter(Usecases{GetAd: fn}))
 }
 
 func TestHandlerGetAd(t *testing.T) {

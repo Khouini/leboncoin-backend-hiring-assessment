@@ -16,9 +16,7 @@ import (
 )
 
 func newListAdsServer(fn usecase.ListAdsFunc) *httptest.Server {
-	mux := http.NewServeMux()
-	mux.Handle("GET /ads", handlerListAds(fn))
-	return httptest.NewServer(mux)
+	return httptest.NewServer(NewRouter(Usecases{ListAds: fn}))
 }
 
 func TestHandlerListAds(t *testing.T) {
