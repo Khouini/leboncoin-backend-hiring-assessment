@@ -34,7 +34,7 @@ func handlerCreateAd(createAd usecase.CreateAdFunc) http.HandlerFunc {
 			OwnerID:    middleware.UserIDFromRequest(r),
 		})
 		if err != nil {
-			rw.WriteHeader(http.StatusInternalServerError)
+			writeInternalError(rw, r, err)
 			return
 		}
 

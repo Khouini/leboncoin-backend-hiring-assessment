@@ -36,7 +36,7 @@ func handlerImportAds(createAd usecase.CreateAdFunc) http.HandlerFunc {
 				OwnerID:    ownerID,
 			})
 			if err != nil {
-				rw.WriteHeader(http.StatusInternalServerError)
+				writeInternalError(rw, r, err)
 				return
 			}
 
