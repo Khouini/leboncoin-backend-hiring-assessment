@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/common/model"
 )
 
@@ -12,23 +14,23 @@ type contextKey string
 
 const contextKeyUserID contextKey = "user_id"
 
-// UserIDFromHeader extracts the user ID from the Authorization header. Returns an empty string if the header is absent.
-//
-// Deprecated: use UserIDFromRequest instead. A handler reading the header itself returns whatever the caller sent, and silently yields an empty user ID the day its route is no longer wrapped in RequireAuth.
-func UserIDFromHeader(r *http.Request) model.UserID {
+// userIDFromHeader extracts the user ID from the Authorization header. Returns an empty string if the header is absent.
+// Only RequireAuth reads the header: handlers read the checked user ID with UserIDFromRequest.
+func userIDFromHeader(r *http.Request) model.UserID {
 	return model.UserID(strings.TrimSpace(r.Header.Get("Authorization")))
 }
 
-// RequireAuth rejects requests that do not carry a user ID in the Authorization header and makes the authenticated user available to the handler through the request context.
+// RequireAuth rejects requests whose Authorization header is not a valid UUID and makes the authenticated user, in its canonical form, available to the handler through the request context.
 func RequireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		userID := UserIDFromHeader(r)
-		if userID == "" {
+		parsed, err := uuid.Parse(string(userIDFromHeader(r)))
+		if err != nil {
 			rw.WriteHeader(http.StatusUnauthorized)
 
 			return
 		}
 
+		userID := model.UserID(parsed.String())
 		next.ServeHTTP(rw, r.WithContext(context.WithValue(r.Context(), contextKeyUserID, userID)))
 	})
 }
