@@ -181,3 +181,37 @@ func TestMock_Rollback(t *testing.T) {
 		assert.ErrorIs(t, m.Rollback(), boom)
 	})
 }
+
+func TestMock_Import(t *testing.T) {
+	const owner = domain.UserID("user-1")
+
+	boom := errors.New("db down")
+
+	t.Run("ReserveImport returns the configured result", func(t *testing.T) {
+		m := mock.New(t)
+		m.On("ReserveImport", ctx, owner, "key", "hash").Return(true, boom)
+
+		reserved, err := m.ReserveImport(ctx, owner, "key", "hash")
+
+		assert.ErrorIs(t, err, boom)
+		assert.True(t, reserved)
+	})
+
+	t.Run("SaveImportedAdIDs returns the configured error", func(t *testing.T) {
+		m := mock.New(t)
+		m.On("SaveImportedAdIDs", ctx, owner, "key", []domain.AdID{1, 2}).Return(boom)
+
+		assert.ErrorIs(t, m.SaveImportedAdIDs(ctx, owner, "key", []domain.AdID{1, 2}), boom)
+	})
+
+	t.Run("GetImport returns the configured import", func(t *testing.T) {
+		m := mock.New(t)
+		want := adsdao.Import{ContentHash: "hash", AdIDs: []domain.AdID{1, 2}}
+		m.On("GetImport", ctx, owner, "key").Return(want, nil)
+
+		got, err := m.GetImport(ctx, owner, "key")
+
+		require.NoError(t, err)
+		assert.Equal(t, want, got)
+	})
+}

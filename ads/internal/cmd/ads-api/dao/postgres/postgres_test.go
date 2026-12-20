@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"database/sql/driver"
 	"errors"
 	"testing"
 	"time"
@@ -333,5 +334,74 @@ func TestTransaction(t *testing.T) {
 
 		require.Error(t, dao.Commit())
 		require.Error(t, dao.Rollback())
+	})
+}
+
+// anyValue lets sqlmock accept a slice, as the Postgres driver does.
+type anyValue struct{}
+
+func (anyValue) ConvertValue(v any) (driver.Value, error) { return v, nil }
+
+// The results of these queries are checked on a real Postgres, in integration_test.go.
+func TestImportErrors(t *testing.T) {
+	const (
+		owner = domain.UserID("00000000-0000-0000-0000-000000000001")
+		key   = "3f2b8c1e-7a4d-4e9b-9c6f-1d2e3a4b5c6d"
+	)
+
+	ctx := t.Context()
+	boom := errors.New("connection reset")
+
+	newDAO := func(t *testing.T) (*DAO, sqlmock.Sqlmock) {
+		t.Helper()
+
+		db, mock, err := sqlmock.New(sqlmock.ValueConverterOption(anyValue{}))
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = db.Close() })
+
+		return &DAO{db: db}, mock
+	}
+
+	t.Run("ReserveImport returns the query error", func(t *testing.T) {
+		dao, mock := newDAO(t)
+		mock.ExpectExec("INSERT INTO ad_imports").WithArgs(string(owner), key, "hash").WillReturnError(boom)
+
+		reserved, err := dao.ReserveImport(ctx, owner, key, "hash")
+
+		require.ErrorIs(t, err, boom)
+		assert.False(t, reserved)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("ReserveImport returns the error of the row count", func(t *testing.T) {
+		dao, mock := newDAO(t)
+		mock.ExpectExec("INSERT INTO ad_imports").WithArgs(string(owner), key, "hash").WillReturnResult(sqlmock.NewErrorResult(boom))
+
+		reserved, err := dao.ReserveImport(ctx, owner, key, "hash")
+
+		require.ErrorIs(t, err, boom)
+		assert.False(t, reserved)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("SaveImportedAdIDs returns the query error", func(t *testing.T) {
+		dao, mock := newDAO(t)
+		adIDs := []domain.AdID{1, 2}
+		mock.ExpectExec("UPDATE ad_imports").WithArgs(string(owner), key, adIDs).WillReturnError(boom)
+
+		err := dao.SaveImportedAdIDs(ctx, owner, key, adIDs)
+
+		require.ErrorIs(t, err, boom)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("GetImport returns the query error", func(t *testing.T) {
+		dao, mock := newDAO(t)
+		mock.ExpectQuery("SELECT content_hash, ad_ids FROM ad_imports").WithArgs(string(owner), key).WillReturnError(boom)
+
+		_, err := dao.GetImport(ctx, owner, key)
+
+		require.ErrorIs(t, err, boom)
+		require.NoError(t, mock.ExpectationsWereMet())
 	})
 }
