@@ -83,6 +83,8 @@ After 5 ads in 24 hours, `POST /ads` answers 429, and `Retry-After` says how man
 
 `price` is in euros. `price_cents` is deprecated: it is still returned, and still accepted instead of `price`.
 
+An ad needs a `title` that is not blank, and a price of 0 or more (0 is a free ad). `photo_url` must be an `http` or `https` URL. A wrong field gives 400 with the reason; in an import, the reason gives the position of the ad, and nothing is created.
+
 Errors use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details (`Content-Type: application/problem+json`):
 
 ```json

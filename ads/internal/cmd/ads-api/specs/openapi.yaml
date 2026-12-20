@@ -113,8 +113,9 @@ paths:
                 $ref: "#/components/schemas/CreateAdResponse"
         "400":
           description: >-
-            Malformed or unknown request body field, or a price that is missing, sent in both fields,
-            or has more than 2 decimals.
+            Malformed or unknown request body field, a blank title, a title or photo_url with the NUL character,
+            a photo_url that is not an http or https URL, or a price that is missing, sent in both fields,
+            negative, or has more than 2 decimals.
         "401":
           description: Missing Authorization header.
         "429":
@@ -165,8 +166,9 @@ paths:
                 $ref: "#/components/schemas/ImportAdsResponse"
         "400":
           description: >-
-            Malformed or unknown request body field, or an ad whose price is missing, sent in both fields,
-            or has more than 2 decimals, or an Idempotency-Key that is not a UUID version 4. Nothing is created.
+            Malformed or unknown request body field, an invalid ad (same rules as POST /ads, and the detail
+            gives its position, such as "ads[1]: title is required"), or an Idempotency-Key that is not
+            a UUID version 4. Nothing is created.
         "401":
           description: Missing or invalid Authorization header.
         "422":
@@ -302,19 +304,24 @@ components:
       properties:
         title:
           type: string
+          description: Must not be blank or contain the NUL character.
           example: mountain bike
         price:
           type: number
           format: double
-          description: Price in euros, with at most 2 decimals.
+          minimum: 0
+          description: Price in euros, with at most 2 decimals. 0 is a free ad.
           example: 150.5
         price_cents:
           type: integer
           format: int64
+          minimum: 0
           deprecated: true
           description: Price in euro cents. Use price instead.
         photo_url:
           type: string
+          format: uri
+          description: An http or https URL.
           example: https://example.com/bike.jpg
 
     ImportAdsBody:

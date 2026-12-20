@@ -32,16 +32,16 @@ func handlerCreateAd(createAd usecase.CreateAdFunc) http.HandlerFunc {
 			return
 		}
 
-		priceCents, err := priceFromBody(body)
+		ad, err := adFromBody(body)
 		if err != nil {
 			problem.Write(rw, http.StatusBadRequest, err.Error())
 			return
 		}
 
 		adID, err := createAd(r.Context(), usecase.CreateAdRequest{
-			Title:      body.Title,
-			PriceCents: priceCents,
-			PhotoURL:   body.PhotoURL,
+			Title:      ad.Title,
+			PriceCents: ad.PriceCents,
+			PhotoURL:   ad.PhotoURL,
 			OwnerID:    middleware.UserIDFromRequest(r),
 		})
 		if err != nil {

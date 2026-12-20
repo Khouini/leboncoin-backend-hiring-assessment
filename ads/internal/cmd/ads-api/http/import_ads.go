@@ -66,20 +66,20 @@ func handlerImportAds(importAds usecase.ImportAdsFunc) http.HandlerFunc {
 	}
 }
 
-// adsFromBody converts every ad of the body. It stops at the first invalid price.
+// adsFromBody checks and converts every ad of the body. It stops at the first invalid ad and gives its position.
 func adsFromBody(body importAdsBody) ([]usecase.AdToImport, error) {
 	ads := make([]usecase.AdToImport, 0, len(body.Ads))
 
 	for i, item := range body.Ads {
-		priceCents, err := priceFromBody(item)
+		ad, err := adFromBody(item)
 		if err != nil {
 			return nil, fmt.Errorf("ads[%d]: %w", i, err)
 		}
 
 		ads = append(ads, usecase.AdToImport{
-			Title:      item.Title,
-			PriceCents: priceCents,
-			PhotoURL:   item.PhotoURL,
+			Title:      ad.Title,
+			PriceCents: ad.PriceCents,
+			PhotoURL:   ad.PhotoURL,
 		})
 	}
 

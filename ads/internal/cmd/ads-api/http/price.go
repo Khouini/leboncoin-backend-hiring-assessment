@@ -9,8 +9,9 @@ import (
 const maxPriceCents = 1 << 53
 
 var (
-	errPriceFields = errors.New("send either price or price_cents")
-	errPriceValue  = errors.New("price has more than 2 decimals or is too large")
+	errPriceFields   = errors.New("send either price or price_cents")
+	errPriceValue    = errors.New("price has more than 2 decimals or is too large")
+	errPriceNegative = errors.New("price must be 0 or more")
 )
 
 // centsToPrice converts the stored cents to the price in euros shown in the API.
@@ -38,6 +39,12 @@ func priceToCents(price float64) (int64, error) {
 func priceFromBody(body createAdBody) (int64, error) {
 	if (body.Price == nil) == (body.PriceCents == nil) {
 		return 0, errPriceFields
+	}
+
+	// 0 is accepted: it is a free ad.
+	isNegative := (body.Price != nil && *body.Price < 0) || (body.PriceCents != nil && *body.PriceCents < 0)
+	if isNegative {
+		return 0, errPriceNegative
 	}
 
 	if body.PriceCents != nil {
