@@ -405,3 +405,41 @@ func TestImportErrors(t *testing.T) {
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
 }
+
+// The results of these queries are checked on a real Postgres, in integration_test.go.
+func TestManualCreationsErrors(t *testing.T) {
+	const owner = domain.UserID("00000000-0000-0000-0000-000000000001")
+
+	ctx := t.Context()
+	boom := errors.New("connection reset")
+
+	t.Run("LockManualCreations returns the query error", func(t *testing.T) {
+		dao, mock := newMockDAO(t)
+		mock.ExpectExec("SELECT pg_advisory_xact_lock").WithArgs(string(owner)).WillReturnError(boom)
+
+		err := dao.LockManualCreations(ctx, owner)
+
+		require.ErrorIs(t, err, boom)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("GetRecentManualCreations returns the query error", func(t *testing.T) {
+		dao, mock := newMockDAO(t)
+		mock.ExpectQuery("FROM manual_ad_creations").WithArgs(string(owner), float64(86400)).WillReturnError(boom)
+
+		_, err := dao.GetRecentManualCreations(ctx, owner, 24*time.Hour)
+
+		require.ErrorIs(t, err, boom)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("RecordManualCreation returns the query error", func(t *testing.T) {
+		dao, mock := newMockDAO(t)
+		mock.ExpectExec("INSERT INTO manual_ad_creations").WithArgs(string(owner)).WillReturnError(boom)
+
+		err := dao.RecordManualCreation(ctx, owner)
+
+		require.ErrorIs(t, err, boom)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+}

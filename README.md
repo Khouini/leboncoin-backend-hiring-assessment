@@ -37,7 +37,7 @@ There are 2 entities in this sample:
 
 | Method | Path          | Auth | Description                                                                       |
 |--------|---------------|------|-----------------------------------------------------------------------------------|
-| `POST` | `/ads`        | yes | Create an ad                                                                      |
+| `POST` | `/ads`        | yes | Create an ad: at most 5 per user per rolling 24 hours                             |
 | `GET` | `/ads/{id}`   | no | Get a single ad, with the `username` of its owner when `users` answers            |
 | `GET` | `/ads`        | no | List ads (filterable by `title`, `user_id`, `min_price_cents`, `max_price_cents`) |
 | `DELETE` | `/ads/{id}` | yes | Delete an ad. Only its owner can: anyone else gets a 404                         |
@@ -72,6 +72,8 @@ curl -s -X POST http://localhost:8080/ads/import \
 ```
 
 `Idempotency-Key` is optional. It must be a random UUID (version 4), a new one for each import: send the same one again only to retry.
+
+After 5 ads in 24 hours, `POST /ads` answers 429, and `Retry-After` says how many seconds to wait. A deleted ad still counts. The bulk import is not limited, and its ads do not count.
 
 `price` is in euros. `price_cents` is deprecated: it is still returned, and still accepted instead of `price`.
 

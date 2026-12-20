@@ -3,6 +3,7 @@ package mock
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/mock"
 	adsdao "github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/dao"
@@ -76,6 +77,25 @@ func (m *Mock) GetImport(ctx context.Context, ownerID domain.UserID, key string)
 	previous, _ := args.Get(0).(adsdao.Import)
 
 	return previous, args.Error(1)
+}
+
+// LockManualCreations returns the error set on the mock.
+func (m *Mock) LockManualCreations(ctx context.Context, ownerID domain.UserID) error {
+	return m.Called(ctx, ownerID).Error(0)
+}
+
+// GetRecentManualCreations returns the manual creations and the error set on the mock.
+func (m *Mock) GetRecentManualCreations(ctx context.Context, ownerID domain.UserID, period time.Duration) (adsdao.ManualCreations, error) {
+	args := m.Called(ctx, ownerID, period)
+
+	recent, _ := args.Get(0).(adsdao.ManualCreations)
+
+	return recent, args.Error(1)
+}
+
+// RecordManualCreation returns the error set on the mock.
+func (m *Mock) RecordManualCreation(ctx context.Context, ownerID domain.UserID) error {
+	return m.Called(ctx, ownerID).Error(0)
 }
 
 // Begin returns the mock itself as the transaction, so expectations stay set on a single object, and the error set on the mock.

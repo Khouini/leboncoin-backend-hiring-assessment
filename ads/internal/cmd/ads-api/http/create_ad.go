@@ -2,7 +2,10 @@ package http
 
 import (
 	"encoding/json"
+	"errors"
+	"math"
 	"net/http"
+	"strconv"
 
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/usecase"
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/common/middleware"
@@ -42,7 +45,13 @@ func handlerCreateAd(createAd usecase.CreateAdFunc) http.HandlerFunc {
 			OwnerID:    middleware.UserIDFromRequest(r),
 		})
 		if err != nil {
-			writeInternalError(rw, r, err)
+			var quotaErr usecase.QuotaExceededError
+			if errors.As(err, &quotaErr) {
+				writeQuotaExceeded(rw, quotaErr)
+			} else {
+				writeInternalError(rw, r, err)
+			}
+
 			return
 		}
 
@@ -50,4 +59,12 @@ func handlerCreateAd(createAd usecase.CreateAdFunc) http.HandlerFunc {
 		rw.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(rw).Encode(createAdResponse{ID: int64(adID)})
 	}
+}
+
+// writeQuotaExceeded sends a 429 and tells the client how many seconds to wait. They are rounded up, so a client that waits exactly this long is accepted.
+func writeQuotaExceeded(rw http.ResponseWriter, quotaErr usecase.QuotaExceededError) {
+	retryAfterSeconds := int(math.Ceil(quotaErr.RetryAfter.Seconds()))
+
+	rw.Header().Set("Retry-After", strconv.Itoa(retryAfterSeconds))
+	problem.Write(rw, http.StatusTooManyRequests, quotaErr.Error())
 }

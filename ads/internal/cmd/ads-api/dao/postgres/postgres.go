@@ -256,6 +256,51 @@ func (d *DAO) GetImport(ctx context.Context, ownerID domain.UserID, key string) 
 	return adsdao.Import{ContentHash: contentHash, AdIDs: adIDs}, nil
 }
 
+// LockManualCreations makes the other transactions creating an ad by hand for this user wait for the end of this one.
+// Postgres releases the lock by itself on Commit or Rollback. The other users do not wait.
+func (d *DAO) LockManualCreations(ctx context.Context, ownerID domain.UserID) error {
+	// The lock is identified by a number, so the user id is turned into one.
+	const query = `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`
+
+	if _, err := d.runner().ExecContext(ctx, query, string(ownerID)); err != nil {
+		return fmt.Errorf("unable to lock manual creations: %w", err)
+	}
+
+	return nil
+}
+
+// GetRecentManualCreations returns what the user created by hand during the last period, deleted ads included.
+// Every date comes from Postgres, so the clocks of the API servers do not matter.
+func (d *DAO) GetRecentManualCreations(ctx context.Context, ownerID domain.UserID, period time.Duration) (adsdao.ManualCreations, error) {
+	const query = `
+		SELECT count(*), COALESCE(min(created_at), now()), now()
+		FROM manual_ad_creations
+		WHERE user_id = $1::uuid
+		  AND created_at > now() - make_interval(secs => $2)`
+
+	var (
+		count       int
+		oldest, now time.Time
+	)
+	err := d.runner().QueryRowContext(ctx, query, string(ownerID), period.Seconds()).Scan(&count, &oldest, &now)
+	if err != nil {
+		return adsdao.ManualCreations{}, fmt.Errorf("unable to get recent manual creations: %w", err)
+	}
+
+	return adsdao.ManualCreations{Count: count, OldestAge: now.Sub(oldest)}, nil
+}
+
+// RecordManualCreation records that the user creates an ad by hand now.
+func (d *DAO) RecordManualCreation(ctx context.Context, ownerID domain.UserID) error {
+	const query = `INSERT INTO manual_ad_creations (user_id) VALUES ($1::uuid)`
+
+	if _, err := d.runner().ExecContext(ctx, query, string(ownerID)); err != nil {
+		return fmt.Errorf("unable to record manual creation: %w", err)
+	}
+
+	return nil
+}
+
 func scanAd(row *sql.Row) (domain.Ad, error) {
 	var ad domain.Ad
 	if err := row.Scan(&ad.ID, &ad.Title, &ad.Price, &ad.PhotoURL, &ad.UserID, &ad.CreatedAt); err != nil {
