@@ -44,8 +44,11 @@ There are 2 entities in this sample:
 | `POST` | `/ads/import` | yes | Bulk ad import: every ad is created, or none. Safe to retry with an `Idempotency-Key` |
 
 ```bash
-# Health check
+# Health check: the process is up
 curl -s -v http://localhost:8080/health
+
+# Readiness check: the database answers too (503 when it does not)
+curl -s -i http://localhost:8080/ready
 
 # List ads (with optional filters)
 curl -s 'http://localhost:8080/ads?title=bike&min_price_cents=1000'

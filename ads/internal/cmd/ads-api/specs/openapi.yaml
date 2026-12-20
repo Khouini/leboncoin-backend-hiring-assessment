@@ -17,7 +17,19 @@ paths:
       tags: [infra]
       responses:
         "200":
-          description: Service is up
+          description: Service is up. It does not check the database, so a database outage does not restart the service.
+
+  /ready:
+    get:
+      summary: Readiness check
+      description: Checks that the database answers within 1 second. Send traffic to the service only while it answers 200.
+      operationId: readinessCheck
+      tags: [infra]
+      responses:
+        "200":
+          description: The service and its database are ready.
+        "503":
+          description: The database does not answer. The service is up, but cannot serve requests.
 
   /ads:
     get:

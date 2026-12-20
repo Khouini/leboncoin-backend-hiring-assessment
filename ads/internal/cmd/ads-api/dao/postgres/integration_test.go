@@ -72,6 +72,21 @@ func countAds(t *testing.T, dao *DAO, owner domain.UserID) int {
 	return len(ads)
 }
 
+func TestPostgresPing(t *testing.T) {
+	t.Run("answers while the database is up", func(t *testing.T) {
+		dao := newPostgresDAO(t)
+
+		require.NoError(t, dao.Ping(t.Context()))
+	})
+
+	t.Run("fails once the connection pool is closed", func(t *testing.T) {
+		dao := newPostgresDAO(t)
+		require.NoError(t, dao.Close())
+
+		assert.Error(t, dao.Ping(t.Context()))
+	})
+}
+
 func TestPostgresDeleteAd(t *testing.T) {
 	const (
 		alice = domain.UserID("00000000-0000-0000-0000-000000000001")

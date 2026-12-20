@@ -41,13 +41,23 @@ func New(ctx context.Context, dsn string) (*DAO, error) {
 	db.SetMaxIdleConns(5)
 	db.SetConnMaxLifetime(time.Hour)
 
-	if err := db.PingContext(ctx); err != nil {
+	dao := &DAO{db: db}
+	if err := dao.Ping(ctx); err != nil {
 		_ = db.Close()
 
-		return nil, fmt.Errorf("unable to reach database: %w", err)
+		return nil, err
 	}
 
-	return &DAO{db: db}, nil
+	return dao, nil
+}
+
+// Ping checks that the database answers. New uses it at startup, and GET /ready on every call.
+func (d *DAO) Ping(ctx context.Context) error {
+	if err := d.db.PingContext(ctx); err != nil {
+		return fmt.Errorf("unable to reach database: %w", err)
+	}
+
+	return nil
 }
 
 // Close releases the connection pool.
