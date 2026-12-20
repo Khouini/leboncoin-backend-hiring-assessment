@@ -89,3 +89,10 @@ To launch all the tests:
 ```shell
 go test ./...
 ```
+
+The tests that need a real Postgres are skipped without `TEST_DATABASE_URL`. To run them too:
+
+```shell
+docker compose up -d --wait ads-database
+TEST_DATABASE_URL='postgres://ads:ads@localhost:5432/ads?sslmode=disable' go test ./...
+```
