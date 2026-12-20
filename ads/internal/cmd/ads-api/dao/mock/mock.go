@@ -57,6 +57,27 @@ func (m *Mock) DeleteAd(ctx context.Context, id domain.AdID, ownerID domain.User
 	return m.Called(ctx, id, ownerID).Error(0)
 }
 
+// ReserveImport returns the result and the error set on the mock.
+func (m *Mock) ReserveImport(ctx context.Context, ownerID domain.UserID, key, contentHash string) (bool, error) {
+	args := m.Called(ctx, ownerID, key, contentHash)
+
+	return args.Bool(0), args.Error(1)
+}
+
+// SaveImportedAdIDs returns the error set on the mock.
+func (m *Mock) SaveImportedAdIDs(ctx context.Context, ownerID domain.UserID, key string, adIDs []domain.AdID) error {
+	return m.Called(ctx, ownerID, key, adIDs).Error(0)
+}
+
+// GetImport returns the import and the error set on the mock.
+func (m *Mock) GetImport(ctx context.Context, ownerID domain.UserID, key string) (adsdao.Import, error) {
+	args := m.Called(ctx, ownerID, key)
+
+	previous, _ := args.Get(0).(adsdao.Import)
+
+	return previous, args.Error(1)
+}
+
 // Begin returns the mock itself as the transaction, so expectations stay set on a single object, and the error set on the mock.
 func (m *Mock) Begin(ctx context.Context) (adsdao.Tx, error) {
 	args := m.Called(ctx)

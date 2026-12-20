@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	adsdao "github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/dao"
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/domain"
@@ -197,6 +198,62 @@ func (d *DAO) DeleteAd(ctx context.Context, id domain.AdID, ownerID domain.UserI
 	}
 
 	return nil
+}
+
+// ReserveImport records that the user starts an import with this key. It returns false when the key is already used.
+// The primary key of ad_imports makes a second transaction with the same key wait for the end of the first.
+func (d *DAO) ReserveImport(ctx context.Context, ownerID domain.UserID, key, contentHash string) (bool, error) {
+	const query = `
+		INSERT INTO ad_imports (user_id, idempotency_key, content_hash)
+		VALUES ($1::uuid, $2::uuid, $3)
+		ON CONFLICT (user_id, idempotency_key) DO NOTHING`
+
+	result, err := d.runner().ExecContext(ctx, query, string(ownerID), key, contentHash)
+	if err != nil {
+		return false, fmt.Errorf("unable to reserve import: %w", err)
+	}
+
+	reserved, err := result.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("unable to count reserved imports: %w", err)
+	}
+
+	return reserved == 1, nil
+}
+
+// SaveImportedAdIDs stores the ids created by the import reserved with this key.
+func (d *DAO) SaveImportedAdIDs(ctx context.Context, ownerID domain.UserID, key string, adIDs []domain.AdID) error {
+	const query = `UPDATE ad_imports SET ad_ids = $3 WHERE user_id = $1::uuid AND idempotency_key = $2::uuid`
+
+	if _, err := d.runner().ExecContext(ctx, query, string(ownerID), key, adIDs); err != nil {
+		return fmt.Errorf("unable to save imported ad ids: %w", err)
+	}
+
+	return nil
+}
+
+// GetImport returns the import the user made with this key.
+func (d *DAO) GetImport(ctx context.Context, ownerID domain.UserID, key string) (adsdao.Import, error) {
+	const query = `SELECT content_hash, ad_ids FROM ad_imports WHERE user_id = $1::uuid AND idempotency_key = $2::uuid`
+
+	var (
+		contentHash string
+		ids         []int64
+	)
+	// database/sql cannot read a Postgres array by itself: pgtype does it.
+	idsScanner := pgtype.NewMap().SQLScanner(&ids)
+
+	err := d.runner().QueryRowContext(ctx, query, string(ownerID), key).Scan(&contentHash, idsScanner)
+	if err != nil {
+		return adsdao.Import{}, fmt.Errorf("unable to get import: %w", err)
+	}
+
+	adIDs := make([]domain.AdID, 0, len(ids))
+	for _, id := range ids {
+		adIDs = append(adIDs, domain.AdID(id))
+	}
+
+	return adsdao.Import{ContentHash: contentHash, AdIDs: adIDs}, nil
 }
 
 func scanAd(row *sql.Row) (domain.Ad, error) {

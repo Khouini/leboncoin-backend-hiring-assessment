@@ -41,7 +41,7 @@ There are 2 entities in this sample:
 | `GET` | `/ads/{id}`   | no | Get a single ad, with the `username` of its owner when `users` answers            |
 | `GET` | `/ads`        | no | List ads (filterable by `title`, `user_id`, `min_price_cents`, `max_price_cents`) |
 | `DELETE` | `/ads/{id}` | yes | Delete an ad. Only its owner can: anyone else gets a 404                         |
-| `POST` | `/ads/import` | yes | Bulk ad import                                                                    |
+| `POST` | `/ads/import` | yes | Bulk ad import: every ad is created, or none. Safe to retry with an `Idempotency-Key` |
 
 ```bash
 # Health check
@@ -62,7 +62,16 @@ curl -s -X POST http://localhost:8080/ads \
 # Delete an ad (the Authorization header must be its owner)
 curl -s -i -X DELETE http://localhost:8080/ads/1 \
   -H 'Authorization: 00000000-0000-0000-0000-000000000002'
+
+# Import several ads. Run it twice: the same key returns the same ids and creates nothing new
+curl -s -X POST http://localhost:8080/ads/import \
+  -H 'Authorization: 00000000-0000-0000-0000-000000000001' \
+  -H 'Idempotency-Key: 3f2b8c1e-7a4d-4e9b-9c6f-1d2e3a4b5c6d' \
+  -H 'Content-Type: application/json' \
+  -d '{"ads":[{"title":"Bike","price":120.50,"photo_url":"https://example.com/bike.jpg"},{"title":"Car","price":2000,"photo_url":"https://example.com/car.jpg"}]}'
 ```
+
+`Idempotency-Key` is optional. It must be a random UUID (version 4), a new one for each import: send the same one again only to retry.
 
 `price` is in euros. `price_cents` is deprecated: it is still returned, and still accepted instead of `price`.
 

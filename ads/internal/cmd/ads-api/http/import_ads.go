@@ -2,10 +2,10 @@ package http
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 
-	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/domain"
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/usecase"
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/common/middleware"
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/common/problem"
@@ -19,42 +19,44 @@ type importAdsResponse struct {
 	IDs []int64 `json:"ids"`
 }
 
-func handlerImportAds(createAd usecase.CreateAdFunc) http.HandlerFunc {
+// handlerImportAds serves POST /ads/import.
+func handlerImportAds(importAds usecase.ImportAdsFunc) http.HandlerFunc {
 	return func(rw http.ResponseWriter, r *http.Request) {
+		idempotencyKey, err := idempotencyKeyFromRequest(r)
+		if err != nil {
+			problem.Write(rw, http.StatusBadRequest, err.Error())
+			return
+		}
+
 		var body importAdsBody
 		if err := decodeBody(r, &body); err != nil {
 			problem.Write(rw, http.StatusBadRequest, "invalid JSON body")
 			return
 		}
 
-		ownerID := domain.UserID(middleware.UserIDFromRequest(r))
-		reqs := make([]usecase.CreateAdRequest, 0, len(body.Ads))
-
-		// Every price is checked before the first ad is created, so a 400 leaves nothing in the database.
-		for i, item := range body.Ads {
-			priceCents, err := priceFromBody(item)
-			if err != nil {
-				problem.Write(rw, http.StatusBadRequest, fmt.Sprintf("ads[%d]: %v", i, err))
-				return
-			}
-
-			reqs = append(reqs, usecase.CreateAdRequest{
-				Title:      item.Title,
-				PriceCents: priceCents,
-				PhotoURL:   item.PhotoURL,
-				OwnerID:    ownerID,
-			})
+		ads, err := adsFromBody(body)
+		if err != nil {
+			problem.Write(rw, http.StatusBadRequest, err.Error())
+			return
 		}
 
-		ids := make([]int64, 0, len(reqs))
-
-		for _, req := range reqs {
-			adID, err := createAd(r.Context(), req)
-			if err != nil {
+		adIDs, err := importAds(r.Context(), usecase.ImportAdsRequest{
+			OwnerID:        middleware.UserIDFromRequest(r),
+			IdempotencyKey: idempotencyKey,
+			Ads:            ads,
+		})
+		if err != nil {
+			if errors.Is(err, usecase.ErrIdempotencyKeyReused) {
+				problem.Write(rw, http.StatusUnprocessableEntity, usecase.ErrIdempotencyKeyReused.Error())
+			} else {
 				writeInternalError(rw, r, err)
-				return
 			}
 
+			return
+		}
+
+		ids := make([]int64, 0, len(adIDs))
+		for _, adID := range adIDs {
 			ids = append(ids, int64(adID))
 		}
 
@@ -62,4 +64,24 @@ func handlerImportAds(createAd usecase.CreateAdFunc) http.HandlerFunc {
 		rw.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(rw).Encode(importAdsResponse{IDs: ids})
 	}
+}
+
+// adsFromBody converts every ad of the body. It stops at the first invalid price.
+func adsFromBody(body importAdsBody) ([]usecase.AdToImport, error) {
+	ads := make([]usecase.AdToImport, 0, len(body.Ads))
+
+	for i, item := range body.Ads {
+		priceCents, err := priceFromBody(item)
+		if err != nil {
+			return nil, fmt.Errorf("ads[%d]: %w", i, err)
+		}
+
+		ads = append(ads, usecase.AdToImport{
+			Title:      item.Title,
+			PriceCents: priceCents,
+			PhotoURL:   item.PhotoURL,
+		})
+	}
+
+	return ads, nil
 }
