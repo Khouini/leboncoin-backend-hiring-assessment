@@ -10,9 +10,10 @@ import (
 )
 
 type createAdBody struct {
-	Title      string `json:"title"`
-	PriceCents int64  `json:"price_cents"`
-	PhotoURL   string `json:"photo_url"`
+	Title      string   `json:"title"`
+	Price      *float64 `json:"price"`
+	PriceCents *int64   `json:"price_cents"` // deprecated, use price
+	PhotoURL   string   `json:"photo_url"`
 }
 
 type createAdResponse struct {
@@ -28,9 +29,15 @@ func handlerCreateAd(createAd usecase.CreateAdFunc) http.HandlerFunc {
 			return
 		}
 
+		priceCents, err := priceFromBody(body)
+		if err != nil {
+			problem.Write(rw, http.StatusBadRequest, err.Error())
+			return
+		}
+
 		adID, err := createAd(r.Context(), usecase.CreateAdRequest{
 			Title:      body.Title,
-			PriceCents: body.PriceCents,
+			PriceCents: priceCents,
 			PhotoURL:   body.PhotoURL,
 			OwnerID:    middleware.UserIDFromRequest(r),
 		})
