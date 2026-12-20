@@ -353,3 +353,115 @@ func TestPostgresCreateAdQuota(t *testing.T) {
 		require.NoError(t, err)
 	})
 }
+
+func TestPostgresListAds(t *testing.T) {
+	dao := newPostgresDAO(t)
+	listAds := usecase.NewListAdsFunc(dao)
+	alice := newOwner(t, dao)
+	bob := newOwner(t, dao)
+	// The seed data and the other tests share the table: a word of its own keeps this test on its own ads.
+	word := uuid.NewString()[:8]
+
+	create := func(owner domain.UserID, title string, priceCents int64) domain.AdID {
+		t.Helper()
+
+		id, err := dao.CreateAd(t.Context(), adsdao.CreateAdRequest{
+			Title:      word + " " + title,
+			PriceCents: priceCents,
+			PhotoURL:   "https://example.com/photo.jpg",
+			OwnerID:    owner,
+		})
+		require.NoError(t, err)
+
+		return id
+	}
+
+	// Alice's 7 ads, in the order they are created, so the newest has the highest id.
+	var aliceIDs []domain.AdID
+	for i, price := range []int64{1000, 2000, 3000, 4000, 5000, 6000, 7000} {
+		title := "lamp"
+		if i%2 == 0 {
+			title = "Red Bike"
+		}
+
+		aliceIDs = append(aliceIDs, create(alice, title, price))
+	}
+
+	bobID := create(bob, "Red Bike", 4000)
+
+	ids := func(ads []domain.Ad) []domain.AdID {
+		out := make([]domain.AdID, 0, len(ads))
+		for _, a := range ads {
+			out = append(out, a.ID)
+		}
+
+		return out
+	}
+
+	// newestFirst returns the ids from the highest to the lowest.
+	newestFirst := func(in ...domain.AdID) []domain.AdID {
+		out := make([]domain.AdID, 0, len(in))
+		for i := len(in) - 1; i >= 0; i-- {
+			out = append(out, in[i])
+		}
+
+		return out
+	}
+
+	t.Run("three pages follow each other with no gap and no duplicate", func(t *testing.T) {
+		var seen []domain.AdID
+		var hasMore []bool
+		req := usecase.ListAdsRequest{OwnerID: alice, Limit: 3}
+
+		for range 3 {
+			page, err := listAds(t.Context(), req)
+			require.NoError(t, err)
+
+			seen = append(seen, ids(page.Ads)...)
+			hasMore = append(hasMore, page.HasMore)
+			req.StartingAfter = page.Ads[len(page.Ads)-1].ID
+		}
+
+		assert.Equal(t, newestFirst(aliceIDs...), seen)
+		assert.Equal(t, []bool{true, true, false}, hasMore)
+	})
+
+	t.Run("a deleted ad still works as the cursor", func(t *testing.T) {
+		cursor := create(alice, "sold", 100)
+		require.NoError(t, dao.DeleteAd(t.Context(), cursor, alice))
+
+		page, err := listAds(t.Context(), usecase.ListAdsRequest{OwnerID: alice, Limit: 2, StartingAfter: cursor})
+
+		require.NoError(t, err)
+		assert.Equal(t, newestFirst(aliceIDs[5:]...), ids(page.Ads))
+		assert.True(t, page.HasMore)
+	})
+
+	t.Run("without limit every ad comes, newest first, as before the pagination", func(t *testing.T) {
+		page, err := listAds(t.Context(), usecase.ListAdsRequest{OwnerID: alice})
+
+		require.NoError(t, err)
+		assert.Equal(t, newestFirst(aliceIDs...), ids(page.Ads))
+		assert.False(t, page.HasMore)
+	})
+
+	t.Run("each filter keeps only its ads", func(t *testing.T) {
+		for name, tc := range map[string]struct {
+			req  usecase.ListAdsRequest
+			want []domain.AdID
+		}{
+			"owner":                       {usecase.ListAdsRequest{OwnerID: bob}, []domain.AdID{bobID}},
+			"title, case-insensitive":     {usecase.ListAdsRequest{Title: word + " red bike"}, newestFirst(aliceIDs[0], aliceIDs[2], aliceIDs[4], aliceIDs[6], bobID)},
+			"title and owner":             {usecase.ListAdsRequest{OwnerID: alice, Title: "bike"}, newestFirst(aliceIDs[0], aliceIDs[2], aliceIDs[4], aliceIDs[6])},
+			"min and max price, included": {usecase.ListAdsRequest{OwnerID: alice, MinPriceCents: 3000, MaxPriceCents: 5000}, newestFirst(aliceIDs[2:5]...)},
+			"title with a page":           {usecase.ListAdsRequest{Title: word + " red bike", Limit: 2, StartingAfter: bobID}, newestFirst(aliceIDs[4], aliceIDs[6])},
+		} {
+			t.Run(name, func(t *testing.T) {
+				page, err := listAds(t.Context(), tc.req)
+
+				require.NoError(t, err)
+				assert.Equal(t, tc.want, ids(page.Ads))
+			})
+		}
+	})
+}

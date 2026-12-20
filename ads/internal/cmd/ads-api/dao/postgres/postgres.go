@@ -108,21 +108,37 @@ func (d *DAO) Rollback() error {
 	return nil
 }
 
-// SearchAds returns all ads matching the filters.
+// SearchAds returns the ads matching the filters, the newest first (highest id first).
 func (d *DAO) SearchAds(ctx context.Context, req adsdao.SearchAdsRequest) ([]domain.Ad, error) {
+	// user_id is compared as a UUID, not as text, so the index on (user_id, id) can be used.
+	// A NULL limit returns every row.
 	const query = `
 		SELECT ` + adColumns + `
 		FROM ads
-		WHERE ($1 = '' OR user_id::text = $1)
+		WHERE ($1::uuid IS NULL OR user_id = $1::uuid)
 		  AND ($2 = 0 OR price_cents >= $2)
 		  AND ($3 = 0 OR price_cents <= $3)
-		  AND ($4 = '' OR title ILIKE '%' || $4 || '%')`
+		  AND ($4 = '' OR title ILIKE '%' || $4 || '%')
+		  AND ($5 = 0 OR id < $5)
+		ORDER BY id DESC
+		LIMIT $6`
+
+	var ownerID, limit any // nil is sent as NULL: no owner filter, no limit.
+	if req.OwnerID != "" {
+		ownerID = string(req.OwnerID)
+	}
+
+	if req.Limit > 0 {
+		limit = req.Limit
+	}
 
 	rows, err := d.runner().QueryContext(ctx, query,
-		req.OwnerID,
+		ownerID,
 		req.MinPriceCents,
 		req.MaxPriceCents,
 		req.Title,
+		int64(req.StartingAfter),
+		limit,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("unable to search ads: %w", err)

@@ -39,7 +39,7 @@ There are 2 entities in this sample:
 |--------|---------------|------|-----------------------------------------------------------------------------------|
 | `POST` | `/ads`        | yes | Create an ad: at most 5 per user per rolling 24 hours                             |
 | `GET` | `/ads/{id}`   | no | Get a single ad, with the `username` of its owner when `users` answers            |
-| `GET` | `/ads`        | no | List ads (filterable by `title`, `user_id`, `min_price_cents`, `max_price_cents`) |
+| `GET` | `/ads`        | no | List ads, newest first, by pages with `limit` and `starting_after` (filterable by `title`, `user_id`, `min_price_cents`, `max_price_cents`) |
 | `DELETE` | `/ads/{id}` | yes | Delete an ad. Only its owner can: anyone else gets a 404                         |
 | `POST` | `/ads/import` | yes | Bulk ad import: every ad is created, or none. Safe to retry with an `Idempotency-Key` |
 
@@ -49,6 +49,10 @@ curl -s -v http://localhost:8080/health
 
 # List ads (with optional filters)
 curl -s 'http://localhost:8080/ads?title=bike&min_price_cents=1000'
+
+# List ads by pages of 20: send the id of the last ad received, while has_more is true
+curl -s 'http://localhost:8080/ads?limit=20'
+curl -s 'http://localhost:8080/ads?limit=20&starting_after=81'
 
 # Get a single ad
 curl -s http://localhost:8080/ads/1
@@ -74,6 +78,8 @@ curl -s -X POST http://localhost:8080/ads/import \
 `Idempotency-Key` is optional. It must be a random UUID (version 4), a new one for each import: send the same one again only to retry.
 
 After 5 ads in 24 hours, `POST /ads` answers 429, and `Retry-After` says how many seconds to wait. A deleted ad still counts. The bulk import is not limited, and its ads do not count.
+
+`GET /ads` returns the newest ads first. With `limit` (1 to 100) it returns one page and `has_more`: to get the next page, send `starting_after` with the id of the last ad received. Without `limit`, every ad comes in one response, as before: this is deprecated, because it reads the whole table.
 
 `price` is in euros. `price_cents` is deprecated: it is still returned, and still accepted instead of `price`.
 

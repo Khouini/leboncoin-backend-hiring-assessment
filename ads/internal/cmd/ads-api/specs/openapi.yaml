@@ -22,6 +22,11 @@ paths:
   /ads:
     get:
       summary: List ads
+      description: >-
+        Returns the ads, the newest first (highest id first).
+        Send limit to get one page; to get the next page, send starting_after with the id of the last ad received,
+        while has_more is true.
+        Without limit, every matching ad comes in one response: this is deprecated, because it reads the whole table.
       operationId: listAds
       tags: [ads]
       parameters:
@@ -36,6 +41,7 @@ paths:
           description: Filter ads belonging to this owner.
           schema:
             type: string
+            format: uuid
           example: "00000000-0000-0000-0000-000000000001"
         - name: min_price_cents
           in: query
@@ -53,6 +59,24 @@ paths:
             format: int64
             minimum: 0
           example: 50000
+        - name: limit
+          in: query
+          description: Size of the page. Without it, every matching ad is returned (deprecated).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          example: 20
+        - name: starting_after
+          in: query
+          description: >-
+            Id of the last ad of the previous page: the page starts with the next ad. Needs limit.
+            A deleted ad still works as the cursor.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+          example: 882
       responses:
         "200":
           description: List of matching ads (may be empty).
@@ -61,7 +85,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ListAdsResponse"
         "400":
-          description: Invalid query parameter (e.g. non-numeric price).
+          description: >-
+            Invalid query parameter: a non-numeric price, a user_id that is not a UUID,
+            a limit outside 1 to 100, an invalid starting_after, or starting_after without limit.
 
     post:
       summary: Create an ad
@@ -256,12 +282,15 @@ components:
 
     ListAdsResponse:
       type: object
-      required: [ads]
+      required: [ads, has_more]
       properties:
         ads:
           type: array
           items:
             $ref: "#/components/schemas/Ad"
+        has_more:
+          type: boolean
+          description: True when another page follows. Always false without limit.
 
     CreateAdBody:
       type: object
