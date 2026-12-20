@@ -121,6 +121,39 @@ func TestHandlerImportAds(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 	})
 
+	t.Run("accepts an import larger than 1 MB", func(t *testing.T) {
+		var received int
+		srv := newImportAdsServer(func(_ context.Context, req usecase.ImportAdsRequest) ([]domain.AdID, error) {
+			received = len(req.Ads)
+			return make([]domain.AdID, len(req.Ads)), nil
+		})
+		defer srv.Close()
+
+		ads := make([]createAdBody, 20000)
+		for i := range ads {
+			ads[i] = createAdBody{Title: "mountain bike", Price: new(19.99), PhotoURL: "https://example.com/bike.jpg"}
+		}
+		resp := postJSON(t, srv.URL+"/ads/import", importAdsBody{Ads: ads}, "00000000-0000-0000-0000-000000000001")
+		defer resp.Body.Close()
+
+		assert.Equal(t, http.StatusCreated, resp.StatusCode)
+		assert.Equal(t, 20000, received)
+	})
+
+	t.Run("returns 413 and creates nothing when the body is larger than 10 MB", func(t *testing.T) {
+		srv := newImportAdsServer(func(_ context.Context, _ usecase.ImportAdsRequest) ([]domain.AdID, error) {
+			t.Error("usecase should not be called")
+			return nil, nil
+		})
+		defer srv.Close()
+
+		body := json.RawMessage(`{"ads":[{"title":"` + strings.Repeat("a", maxBodyBytes) + `","price":19.99}]}`)
+		resp := postJSON(t, srv.URL+"/ads/import", body, "00000000-0000-0000-0000-000000000001")
+		defer resp.Body.Close()
+
+		assert.Equal(t, http.StatusRequestEntityTooLarge, resp.StatusCode)
+	})
+
 	t.Run("accepts price or the deprecated price_cents for each ad", func(t *testing.T) {
 		var received []int64
 		srv := newImportAdsServer(func(_ context.Context, req usecase.ImportAdsRequest) ([]domain.AdID, error) {

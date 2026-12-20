@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -198,6 +199,26 @@ func TestHandlerCreateAd(t *testing.T) {
 		defer resp.Body.Close()
 
 		assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	})
+
+	t.Run("returns 413 when the body is larger than 10 MB", func(t *testing.T) {
+		srv := newCreateAdServer(func(_ context.Context, _ usecase.CreateAdRequest) (domain.AdID, error) {
+			t.Error("usecase should not be called")
+			return 0, nil
+		})
+		defer srv.Close()
+
+		body := json.RawMessage(`{"title":"` + strings.Repeat("a", maxBodyBytes) + `","price":19.99}`)
+		resp := postJSON(t, srv.URL+"/ads", body, "00000000-0000-0000-0000-000000000001")
+		defer resp.Body.Close()
+
+		assert.Equal(t, http.StatusRequestEntityTooLarge, resp.StatusCode)
+
+		var got struct {
+			Detail string `json:"detail"`
+		}
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(&got))
+		assert.Equal(t, "request body must be at most 10 MB", got.Detail)
 	})
 
 	t.Run("returns 429 with Retry-After when the quota is reached", func(t *testing.T) {

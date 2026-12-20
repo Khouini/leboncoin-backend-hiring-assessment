@@ -118,6 +118,8 @@ paths:
             negative, or has more than 2 decimals.
         "401":
           description: Missing Authorization header.
+        "413":
+          description: The request body is larger than 10 MB.
         "429":
           description: The user already created 5 ads in the last 24 hours. Nothing is created.
           headers:
@@ -171,6 +173,8 @@ paths:
             a UUID version 4. Nothing is created.
         "401":
           description: Missing or invalid Authorization header.
+        "413":
+          description: The request body is larger than 10 MB (about 110,000 ads). Nothing is created.
         "422":
           description: The Idempotency-Key was already used with other ads. Nothing is created.
         "500":

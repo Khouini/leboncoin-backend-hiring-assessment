@@ -29,8 +29,8 @@ func handlerImportAds(importAds usecase.ImportAdsFunc) http.HandlerFunc {
 		}
 
 		var body importAdsBody
-		if err := decodeBody(r, &body); err != nil {
-			problem.Write(rw, http.StatusBadRequest, "invalid JSON body")
+		if err := decodeBody(rw, r, &body); err != nil {
+			writeDecodeError(rw, err)
 			return
 		}
 
