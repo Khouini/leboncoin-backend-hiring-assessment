@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log/slog"
 	"os"
 	"time"
 )
@@ -35,9 +36,18 @@ func text(name, fallback string) string {
 	return fallback
 }
 
+// duration reads a duration such as "500ms" or "2s".
+// An empty variable gives the fallback. An invalid one gives the fallback too, with a warning.
 func duration(name string, fallback time.Duration) time.Duration {
-	value, err := time.ParseDuration(os.Getenv(name))
+	raw := os.Getenv(name)
+	if raw == "" {
+		return fallback
+	}
+
+	value, err := time.ParseDuration(raw)
 	if err != nil {
+		slog.Warn("invalid duration, using the default", "variable", name, "value", raw, "default", fallback.String())
+
 		return fallback
 	}
 
