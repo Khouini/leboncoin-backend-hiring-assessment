@@ -153,6 +153,26 @@ func TestHandlerImportAds(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 	})
 
+	t.Run("returns 400 with the position and creates nothing when one ad is invalid", func(t *testing.T) {
+		srv := newImportAdsServer(func(_ context.Context, _ usecase.ImportAdsRequest) ([]domain.AdID, error) {
+			t.Error("usecase should not be called")
+			return nil, nil
+		})
+		defer srv.Close()
+
+		body := json.RawMessage(`{"ads":[{"title":"bike","price":19.99},{"title":" ","price":20}]}`)
+		resp := postJSON(t, srv.URL+"/ads/import", body, "00000000-0000-0000-0000-000000000001")
+		defer resp.Body.Close()
+
+		assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+
+		var got struct {
+			Detail string `json:"detail"`
+		}
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(&got))
+		assert.Equal(t, "ads[1]: title is required", got.Detail)
+	})
+
 	for name, key := range map[string]string{
 		"empty":             "",
 		"not a UUID":        "import-42",

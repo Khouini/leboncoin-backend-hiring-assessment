@@ -135,6 +135,39 @@ func TestHandlerCreateAd(t *testing.T) {
 		}
 	})
 
+	t.Run("returns 400 with the reason when a field is invalid", func(t *testing.T) {
+		tests := []struct {
+			name   string
+			body   string
+			detail string
+		}{
+			{"a title of spaces", `{"title":"  ","price":19.99}`, "title is required"},
+			{"a title with NUL", `{"title":"bi\u0000ke","price":19.99}`, "title must not contain the NUL character"},
+			{"a negative price", `{"title":"bike","price":-1}`, "price must be 0 or more"},
+			{"a javascript photo", `{"title":"bike","price":19.99,"photo_url":"javascript:alert(1)"}`, "photo_url must be an http or https URL"},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				srv := newCreateAdServer(func(_ context.Context, _ usecase.CreateAdRequest) (domain.AdID, error) {
+					t.Error("usecase should not be called")
+					return 0, nil
+				})
+				defer srv.Close()
+
+				resp := postJSON(t, srv.URL+"/ads", json.RawMessage(tt.body), "00000000-0000-0000-0000-000000000001")
+				defer resp.Body.Close()
+
+				assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+
+				var got struct {
+					Detail string `json:"detail"`
+				}
+				require.NoError(t, json.NewDecoder(resp.Body).Decode(&got))
+				assert.Equal(t, tt.detail, got.Detail)
+			})
+		}
+	})
+
 	t.Run("returns 401 when Authorization header is missing", func(t *testing.T) {
 		srv := newCreateAdServer(func(_ context.Context, _ usecase.CreateAdRequest) (domain.AdID, error) {
 			t.Fatal("usecase should not be called")
