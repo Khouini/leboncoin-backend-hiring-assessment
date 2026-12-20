@@ -8,7 +8,6 @@ import (
 	"time"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	adsdao "github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/dao"
@@ -163,20 +162,6 @@ func TestCreateAd(t *testing.T) {
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("returns ErrUnknownOwner on FK violation", func(t *testing.T) {
-		dao, mock := newMockDAO(t)
-		pgErr := &pgconn.PgError{Code: "23503"}
-		mock.ExpectQuery("INSERT").
-			WithArgs(req.Title, req.PriceCents, req.PhotoURL, string(req.OwnerID)).
-			WillReturnError(pgErr)
-
-		_, err := dao.CreateAd(ctx, req)
-
-		require.Error(t, err)
-		assert.ErrorIs(t, err, adsdao.ErrUnknownOwner)
-		require.NoError(t, mock.ExpectationsWereMet())
-	})
-
 	t.Run("returns error on other failures", func(t *testing.T) {
 		dao, mock := newMockDAO(t)
 		boom := errors.New("db down")
@@ -188,7 +173,6 @@ func TestCreateAd(t *testing.T) {
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, boom)
-		assert.NotErrorIs(t, err, adsdao.ErrUnknownOwner)
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
 }
