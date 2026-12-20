@@ -85,6 +85,8 @@ After 5 ads in 24 hours, `POST /ads` answers 429, and `Retry-After` says how man
 
 An ad needs a `title` that is not blank, and a price of 0 or more (0 is a free ad). `photo_url` must be an `http` or `https` URL. A wrong field gives 400 with the reason; in an import, the reason gives the position of the ad, and nothing is created.
 
+A request body can be at most 10 MB, about 110,000 ads in one import. A bigger body gives 413, and nothing is created.
+
 Errors use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details (`Content-Type: application/problem+json`):
 
 ```json

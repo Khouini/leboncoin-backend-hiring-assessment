@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/domain"
+	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/common/problem"
 )
 
 var errIdempotencyKey = errors.New("Idempotency-Key must be a random UUID (version 4)")
@@ -40,8 +41,12 @@ func idempotencyKeyFromRequest(r *http.Request) (string, error) {
 	return parsed.String(), nil
 }
 
-func decodeBody(r *http.Request, target any) error {
-	decoder := json.NewDecoder(r.Body)
+// maxBodyBytes is the largest request body the API reads: about 110,000 ads in one import.
+// Without it, one huge body could fill the memory of the service.
+const maxBodyBytes = 10 << 20 // 10 MB
+
+func decodeBody(rw http.ResponseWriter, r *http.Request, target any) error {
+	decoder := json.NewDecoder(http.MaxBytesReader(rw, r.Body, maxBodyBytes))
 	decoder.DisallowUnknownFields()
 
 	if err := decoder.Decode(target); err != nil {
@@ -49,4 +54,15 @@ func decodeBody(r *http.Request, target any) error {
 	}
 
 	return nil
+}
+
+// writeDecodeError answers 413 when the body is larger than maxBodyBytes, and 400 for any other decode error.
+func writeDecodeError(rw http.ResponseWriter, err error) {
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		problem.Write(rw, http.StatusRequestEntityTooLarge, "request body must be at most 10 MB")
+		return
+	}
+
+	problem.Write(rw, http.StatusBadRequest, "invalid JSON body")
 }
