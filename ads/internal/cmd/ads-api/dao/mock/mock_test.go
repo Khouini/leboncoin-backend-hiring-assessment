@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -213,5 +214,36 @@ func TestMock_Import(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, want, got)
+	})
+}
+
+func TestMock_ManualCreations(t *testing.T) {
+	const owner = domain.UserID("user-1")
+
+	boom := errors.New("db down")
+
+	t.Run("LockManualCreations returns the configured error", func(t *testing.T) {
+		m := mock.New(t)
+		m.On("LockManualCreations", ctx, owner).Return(boom)
+
+		assert.ErrorIs(t, m.LockManualCreations(ctx, owner), boom)
+	})
+
+	t.Run("GetRecentManualCreations returns the configured creations", func(t *testing.T) {
+		m := mock.New(t)
+		want := adsdao.ManualCreations{Count: 2, OldestAge: time.Hour}
+		m.On("GetRecentManualCreations", ctx, owner, 24*time.Hour).Return(want, nil)
+
+		got, err := m.GetRecentManualCreations(ctx, owner, 24*time.Hour)
+
+		require.NoError(t, err)
+		assert.Equal(t, want, got)
+	})
+
+	t.Run("RecordManualCreation returns the configured error", func(t *testing.T) {
+		m := mock.New(t)
+		m.On("RecordManualCreation", ctx, owner).Return(boom)
+
+		assert.ErrorIs(t, m.RecordManualCreation(ctx, owner), boom)
 	})
 }

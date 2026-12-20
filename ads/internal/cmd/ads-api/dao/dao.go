@@ -2,6 +2,7 @@ package dao
 
 import (
 	"context"
+	"time"
 
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/domain"
 )
@@ -35,6 +36,12 @@ type Tx interface {
 	SaveImportedAdIDs(ctx context.Context, ownerID domain.UserID, key string, adIDs []domain.AdID) error
 	// GetImport returns the import the user made with this key.
 	GetImport(ctx context.Context, ownerID domain.UserID, key string) (Import, error)
+	// LockManualCreations makes the other transactions creating an ad by hand for this user wait for the end of this one.
+	LockManualCreations(ctx context.Context, ownerID domain.UserID) error
+	// GetRecentManualCreations returns what the user created by hand during the last period, deleted ads included.
+	GetRecentManualCreations(ctx context.Context, ownerID domain.UserID, period time.Duration) (ManualCreations, error)
+	// RecordManualCreation records that the user creates an ad by hand now.
+	RecordManualCreation(ctx context.Context, ownerID domain.UserID) error
 	// Commit applies every change made through the transaction.
 	Commit() error
 	// Rollback discards every change made through the transaction. Calling it on an already committed transaction does nothing, so `defer func() { _ = tx.Rollback() }()` is a safe guard.
@@ -62,6 +69,13 @@ type Import struct {
 	// ContentHash tells whether a retry carries the same ads.
 	ContentHash string
 	AdIDs       []domain.AdID
+}
+
+// ManualCreations sums up the ads a user created by hand during a period.
+type ManualCreations struct {
+	Count int
+	// OldestAge is the time elapsed since the oldest of them, and 0 when there is none.
+	OldestAge time.Duration
 }
 
 const (

@@ -5,9 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -162,6 +165,25 @@ func TestHandlerCreateAd(t *testing.T) {
 		defer resp.Body.Close()
 
 		assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	})
+
+	t.Run("returns 429 with Retry-After when the quota is reached", func(t *testing.T) {
+		srv := newCreateAdServer(func(_ context.Context, _ usecase.CreateAdRequest) (domain.AdID, error) {
+			quotaErr := usecase.QuotaExceededError{RetryAfter: time.Hour + 200*time.Millisecond}
+			return 0, fmt.Errorf("unable to create ad: %w", quotaErr)
+		})
+		defer srv.Close()
+
+		resp := postJSON(t, srv.URL+"/ads", validBody, "00000000-0000-0000-0000-000000000001")
+		defer resp.Body.Close()
+
+		assert.Equal(t, http.StatusTooManyRequests, resp.StatusCode)
+		// Rounded up: after 3600 seconds, the place is not free yet.
+		assert.Equal(t, "3601", resp.Header.Get("Retry-After"))
+
+		body, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+		assert.JSONEq(t, `{"title":"Too Many Requests","status":429,"detail":"at most 5 ads can be created per 24 hours"}`, string(body))
 	})
 
 	t.Run("returns 500 when the usecase errors", func(t *testing.T) {
