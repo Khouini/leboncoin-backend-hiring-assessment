@@ -179,6 +179,62 @@ func TestCreateAd(t *testing.T) {
 	})
 }
 
+func TestDeleteAd(t *testing.T) {
+	ctx := context.Background()
+	const query = `DELETE FROM ads WHERE id = \$1 AND user_id = \$2::uuid`
+
+	t.Run("deletes the ad of its owner", func(t *testing.T) {
+		dao, mock := newMockDAO(t)
+		mock.ExpectExec(query).
+			WithArgs(int64(42), "user-1").
+			WillReturnResult(sqlmock.NewResult(0, 1))
+
+		err := dao.DeleteAd(ctx, 42, "user-1")
+
+		require.NoError(t, err)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("returns ErrNotFound when no row is deleted", func(t *testing.T) {
+		dao, mock := newMockDAO(t)
+		mock.ExpectExec(query).
+			WithArgs(int64(42), "user-2").
+			WillReturnResult(sqlmock.NewResult(0, 0))
+
+		err := dao.DeleteAd(ctx, 42, "user-2")
+
+		assert.ErrorIs(t, err, adsdao.ErrNotFound)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("returns error on query failure", func(t *testing.T) {
+		dao, mock := newMockDAO(t)
+		boom := errors.New("connection reset")
+		mock.ExpectExec(query).
+			WithArgs(int64(42), "user-1").
+			WillReturnError(boom)
+
+		err := dao.DeleteAd(ctx, 42, "user-1")
+
+		assert.ErrorIs(t, err, boom)
+		assert.NotErrorIs(t, err, adsdao.ErrNotFound)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("returns error when the deleted rows cannot be counted", func(t *testing.T) {
+		dao, mock := newMockDAO(t)
+		boom := errors.New("no count")
+		mock.ExpectExec(query).
+			WithArgs(int64(42), "user-1").
+			WillReturnResult(sqlmock.NewErrorResult(boom))
+
+		err := dao.DeleteAd(ctx, 42, "user-1")
+
+		assert.ErrorIs(t, err, boom)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
 func TestTransaction(t *testing.T) {
 	ctx := context.Background()
 	req := adsdao.CreateAdRequest{
