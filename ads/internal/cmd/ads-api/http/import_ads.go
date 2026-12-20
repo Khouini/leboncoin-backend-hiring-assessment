@@ -2,6 +2,7 @@ package http
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"github.mpi-internal.com/leboncoin/backend-hiring-assessment/ads/internal/cmd/ads-api/domain"
@@ -27,15 +28,28 @@ func handlerImportAds(createAd usecase.CreateAdFunc) http.HandlerFunc {
 		}
 
 		ownerID := domain.UserID(middleware.UserIDFromRequest(r))
-		ids := make([]int64, 0, len(body.Ads))
+		reqs := make([]usecase.CreateAdRequest, 0, len(body.Ads))
 
-		for _, item := range body.Ads {
-			adID, err := createAd(r.Context(), usecase.CreateAdRequest{
+		// Every price is checked before the first ad is created, so a 400 leaves nothing in the database.
+		for i, item := range body.Ads {
+			priceCents, err := priceFromBody(item)
+			if err != nil {
+				problem.Write(rw, http.StatusBadRequest, fmt.Sprintf("ads[%d]: %v", i, err))
+				return
+			}
+
+			reqs = append(reqs, usecase.CreateAdRequest{
 				Title:      item.Title,
-				PriceCents: item.PriceCents,
+				PriceCents: priceCents,
 				PhotoURL:   item.PhotoURL,
 				OwnerID:    ownerID,
 			})
+		}
+
+		ids := make([]int64, 0, len(reqs))
+
+		for _, req := range reqs {
+			adID, err := createAd(r.Context(), req)
 			if err != nil {
 				writeInternalError(rw, r, err)
 				return

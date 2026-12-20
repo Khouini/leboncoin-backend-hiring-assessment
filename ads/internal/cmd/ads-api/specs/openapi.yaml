@@ -83,7 +83,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/CreateAdResponse"
         "400":
-          description: Malformed or unknown request body field.
+          description: >-
+            Malformed or unknown request body field, or a price that is missing, sent in both fields,
+            or has more than 2 decimals.
         "401":
           description: Missing Authorization header.
         "500":
@@ -154,7 +156,7 @@ components:
   schemas:
     Ad:
       type: object
-      required: [id, title, price_cents, photo_url, user_id, created_at]
+      required: [id, title, price, price_cents, photo_url, user_id, created_at]
       properties:
         id:
           type: integer
@@ -163,11 +165,17 @@ components:
         title:
           type: string
           example: mountain bike
+        price:
+          type: number
+          format: double
+          description: Price in euros.
+          example: 150.5
         price_cents:
           type: integer
           format: int64
-          description: Price in euro cents.
-          example: 15000
+          deprecated: true
+          description: Price in euro cents. Use price instead.
+          example: 15050
         photo_url:
           type: string
           example: https://example.com/bike.jpg
@@ -200,16 +208,25 @@ components:
 
     CreateAdBody:
       type: object
-      required: [title, price_cents, photo_url]
+      required: [title, photo_url]
+      description: The price is required, in exactly one of price and price_cents.
+      oneOf:
+        - required: [price]
+        - required: [price_cents]
       properties:
         title:
           type: string
           example: mountain bike
+        price:
+          type: number
+          format: double
+          description: Price in euros, with at most 2 decimals.
+          example: 150.5
         price_cents:
           type: integer
           format: int64
-          description: Price in euro cents.
-          example: 15000
+          deprecated: true
+          description: Price in euro cents. Use price instead.
         photo_url:
           type: string
           example: https://example.com/bike.jpg

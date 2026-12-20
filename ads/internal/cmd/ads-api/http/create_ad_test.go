@@ -39,7 +39,7 @@ func postJSON(t *testing.T, url string, body any, authHeader string) *http.Respo
 func TestHandlerCreateAd(t *testing.T) {
 	validBody := createAdBody{
 		Title:      "mountain bike",
-		PriceCents: 15000,
+		PriceCents: new(int64(15000)),
 		PhotoURL:   "https://example.com/bike.jpg",
 	}
 
@@ -76,6 +76,60 @@ func TestHandlerCreateAd(t *testing.T) {
 		assert.Equal(t, "mountain bike", received.Title)
 		assert.Equal(t, int64(15000), received.PriceCents)
 		assert.Equal(t, "https://example.com/bike.jpg", received.PhotoURL)
+	})
+
+	t.Run("accepts price or the deprecated price_cents", func(t *testing.T) {
+		tests := []struct {
+			name string
+			body string
+			want int64
+		}{
+			{"price", `{"title":"bike","price":19.99}`, 1999},
+			{"price_cents", `{"title":"bike","price_cents":1999}`, 1999},
+			{"a free ad with price", `{"title":"bike","price":0}`, 0},
+			{"a free ad with price_cents", `{"title":"bike","price_cents":0}`, 0},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				var received usecase.CreateAdRequest
+				srv := newCreateAdServer(func(_ context.Context, req usecase.CreateAdRequest) (domain.AdID, error) {
+					received = req
+					return domain.AdID(1), nil
+				})
+				defer srv.Close()
+
+				resp := postJSON(t, srv.URL+"/ads", json.RawMessage(tt.body), "00000000-0000-0000-0000-000000000001")
+				defer resp.Body.Close()
+
+				assert.Equal(t, http.StatusCreated, resp.StatusCode)
+				assert.Equal(t, tt.want, received.PriceCents)
+			})
+		}
+	})
+
+	t.Run("returns 400 when the price is not clear", func(t *testing.T) {
+		tests := []struct {
+			name string
+			body string
+		}{
+			{"no price", `{"title":"bike"}`},
+			{"both fields", `{"title":"bike","price":19.99,"price_cents":1999}`},
+			{"3 decimals", `{"title":"bike","price":19.999}`},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				srv := newCreateAdServer(func(_ context.Context, _ usecase.CreateAdRequest) (domain.AdID, error) {
+					t.Error("usecase should not be called")
+					return 0, nil
+				})
+				defer srv.Close()
+
+				resp := postJSON(t, srv.URL+"/ads", json.RawMessage(tt.body), "00000000-0000-0000-0000-000000000001")
+				defer resp.Body.Close()
+
+				assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+			})
+		}
 	})
 
 	t.Run("returns 401 when Authorization header is missing", func(t *testing.T) {
