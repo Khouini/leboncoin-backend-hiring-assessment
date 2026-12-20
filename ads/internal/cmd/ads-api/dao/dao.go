@@ -13,7 +13,7 @@ type Store interface {
 	CreateAd(ctx context.Context, req CreateAdRequest) (domain.AdID, error)
 	// GetAdByID returns a single ad, or ErrNotFound.
 	GetAdByID(ctx context.Context, id domain.AdID) (domain.Ad, error)
-	// SearchAds returns all ads matching the filters.
+	// SearchAds returns the ads matching the filters, the newest first (highest id first).
 	SearchAds(ctx context.Context, req SearchAdsRequest) ([]domain.Ad, error)
 	// DeleteAd deletes an ad owned by ownerID, or returns ErrNotFound when this owner has no such ad.
 	DeleteAd(ctx context.Context, id domain.AdID, ownerID domain.UserID) error
@@ -48,12 +48,16 @@ type Tx interface {
 	Rollback() error
 }
 
-// SearchAdsRequest describes an ad search. Nil pointers and empty strings mean "no filter on this field".
+// SearchAdsRequest describes an ad search. Zero values mean "no filter on this field".
 type SearchAdsRequest struct {
 	OwnerID       domain.UserID
 	MinPriceCents int64
 	MaxPriceCents int64
 	Title         string
+	// StartingAfter returns only the ads that come after this one in the list, so with a lower id. 0 starts from the newest ad.
+	StartingAfter domain.AdID
+	// Limit is the maximum number of ads returned. 0 returns every matching ad.
+	Limit int
 }
 
 // CreateAdRequest carries the data needed to create an ad.
