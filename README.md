@@ -40,6 +40,7 @@ There are 2 entities in this sample:
 | `POST` | `/ads`        | yes | Create an ad                                                                      |
 | `GET` | `/ads/{id}`   | no | Get a single ad                                                                   |
 | `GET` | `/ads`        | no | List ads (filterable by `title`, `user_id`, `min_price_cents`, `max_price_cents`) |
+| `DELETE` | `/ads/{id}` | yes | Delete an ad. Only its owner can: anyone else gets a 404                         |
 | `POST` | `/ads/import` | yes | Bulk ad import                                                                    |
 
 ```bash
@@ -57,6 +58,10 @@ curl -s -X POST http://localhost:8080/ads \
   -H 'Authorization: 00000000-0000-0000-0000-000000000001' \
   -H 'Content-Type: application/json' \
   -d '{"title":"Mountain bike","price_cents":12000,"photo_url":"https://example.com/photos/bike.jpg"}'
+
+# Delete an ad (the Authorization header must be its owner)
+curl -s -i -X DELETE http://localhost:8080/ads/1 \
+  -H 'Authorization: 00000000-0000-0000-0000-000000000002'
 ```
 
 Errors use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details (`Content-Type: application/problem+json`):

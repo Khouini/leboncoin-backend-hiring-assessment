@@ -101,6 +101,24 @@ func TestMock_CreateAd(t *testing.T) {
 	})
 }
 
+func TestMock_DeleteAd(t *testing.T) {
+	t.Run("returns no error", func(t *testing.T) {
+		m := mock.New(t)
+
+		m.On("DeleteAd", ctx, domain.AdID(42), domain.UserID("user-1")).Return(nil)
+
+		require.NoError(t, m.DeleteAd(ctx, 42, "user-1"))
+	})
+
+	t.Run("returns ErrNotFound", func(t *testing.T) {
+		m := mock.New(t)
+
+		m.On("DeleteAd", ctx, domain.AdID(99), domain.UserID("user-1")).Return(adsdao.ErrNotFound)
+
+		assert.ErrorIs(t, m.DeleteAd(ctx, 99, "user-1"), adsdao.ErrNotFound)
+	})
+}
+
 func TestMock_Begin(t *testing.T) {
 	t.Run("returns the mock itself as transaction", func(t *testing.T) {
 		m := mock.New(t)
