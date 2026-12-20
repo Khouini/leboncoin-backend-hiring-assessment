@@ -120,3 +120,33 @@ The tests that need a real Postgres are skipped without `TEST_DATABASE_URL`. To 
 docker compose up -d --wait ads-database
 TEST_DATABASE_URL='postgres://ads:ads@localhost:5432/ads?sslmode=disable' go test ./...
 ```
+
+## Pull requests
+
+Each change was made in its own pull request, squashed into one commit on `main`. Each description explains the problem, the solution and why.
+
+Tasks:
+- [#2](https://github.com/Khouini/leboncoin-backend-hiring-assessment/pull/2) Task 1: pass the requested id to the DAO in `GetAdByID`
+- [#8](https://github.com/Khouini/leboncoin-backend-hiring-assessment/pull/8) Task 2: delete an ad
+- [#10](https://github.com/Khouini/leboncoin-backend-hiring-assessment/pull/10) Task 3: return the owner's username
+- [#11](https://github.com/Khouini/leboncoin-backend-hiring-assessment/pull/11) Task 4: `price` in euros next to the deprecated `price_cents`
+- [#13](https://github.com/Khouini/leboncoin-backend-hiring-assessment/pull/13) Task 5: atomic and idempotent bulk import
+- [#14](https://github.com/Khouini/leboncoin-backend-hiring-assessment/pull/14) Task 6: at most 5 manual ads per 24 hours
+
+Fixes and improvements:
+- [#3](https://github.com/Khouini/leboncoin-backend-hiring-assessment/pull/3) Remove dead legacy `GetAdByID` code
+- [#4](https://github.com/Khouini/leboncoin-backend-hiring-assessment/pull/4) Reject a non-UUID `Authorization` with 401
+- [#5](https://github.com/Khouini/leboncoin-backend-hiring-assessment/pull/5) Log every 500 with its cause
+- [#6](https://github.com/Khouini/leboncoin-backend-hiring-assessment/pull/6) RFC 9457 problem details on every error
+- [#15](https://github.com/Khouini/leboncoin-backend-hiring-assessment/pull/15) Paginate `GET /ads` and index the owner filter
+- [#16](https://github.com/Khouini/leboncoin-backend-hiring-assessment/pull/16) Reject invalid ad fields with 400
+- [#17](https://github.com/Khouini/leboncoin-backend-hiring-assessment/pull/17) Answer 413 when the body is over 10 MB
+- [#18](https://github.com/Khouini/leboncoin-backend-hiring-assessment/pull/18) `GET /ready`, which checks the database
+- [#19](https://github.com/Khouini/leboncoin-backend-hiring-assessment/pull/19) Remove the unreachable `ErrUnknownOwner`
+- [#20](https://github.com/Khouini/leboncoin-backend-hiring-assessment/pull/20) Warn when `IDENTITY_TIMEOUT` is invalid
+- [#21](https://github.com/Khouini/leboncoin-backend-hiring-assessment/pull/21) Read, write and idle timeouts on the server
+
+Tests and CI:
+- [#1](https://github.com/Khouini/leboncoin-backend-hiring-assessment/pull/1) Check every pull request with GitHub Actions
+- [#7](https://github.com/Khouini/leboncoin-backend-hiring-assessment/pull/7) Run the HTTP tests through the real router
+- [#12](https://github.com/Khouini/leboncoin-backend-hiring-assessment/pull/12) Run the DAO tests on a real Postgres
