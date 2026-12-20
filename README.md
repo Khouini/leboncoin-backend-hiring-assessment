@@ -25,7 +25,7 @@ The API needs an up-and-running postgres database, which can be launched via the
 docker compose up -d
 ```
 
-This starts PostgreSQL with the schema and seed data already applied, as well as the `ads` api.
+This starts PostgreSQL with the schema and seed data already applied, as well as the `ads` and `users` apis.
 
 ## Model
 
@@ -38,7 +38,7 @@ There are 2 entities in this sample:
 | Method | Path          | Auth | Description                                                                       |
 |--------|---------------|------|-----------------------------------------------------------------------------------|
 | `POST` | `/ads`        | yes | Create an ad                                                                      |
-| `GET` | `/ads/{id}`   | no | Get a single ad                                                                   |
+| `GET` | `/ads/{id}`   | no | Get a single ad, with the `username` of its owner when `users` answers            |
 | `GET` | `/ads`        | no | List ads (filterable by `title`, `user_id`, `min_price_cents`, `max_price_cents`) |
 | `DELETE` | `/ads/{id}` | yes | Delete an ad. Only its owner can: anyone else gets a 404                         |
 | `POST` | `/ads/import` | yes | Bulk ad import                                                                    |
