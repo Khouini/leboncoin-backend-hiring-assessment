@@ -108,7 +108,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Ad"
+                $ref: "#/components/schemas/GetAdResponse"
         "400":
           description: adID is not a valid integer.
         "404":
@@ -178,6 +178,16 @@ components:
           type: string
           format: date-time
           example: "2024-01-15T10:00:00Z"
+
+    GetAdResponse:
+      allOf:
+        - $ref: "#/components/schemas/Ad"
+        - type: object
+          properties:
+            username:
+              type: string
+              description: Username of the owner. Absent when the users service does not know the owner or does not answer.
+              example: alice
 
     ListAdsResponse:
       type: object
